@@ -216,9 +216,10 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
   <label for="speech">帳目內容</label>
   <textarea id="speech" placeholder="例如：現金賣了兩千三，LINE Pay 收八百，補貨花四百五"></textarea>
   <div class="actions"><button class="primary" id="parse">拆成帳目</button><button id="mic">語音輸入</button><button id="example">帶入範例</button><button id="manual">手動新增</button></div>
-  <p class="muted lead">按一下麥克風，說完會自動產生待確認帳目。語音轉寫以台灣華語為主，金額以新台幣記帳。</p>
+  <p class="muted lead">語音以台灣華語為主。每筆可說「現金收入八百元，另外補貨花三百元」。說完可按「完成錄音」。</p>
   <p class="muted lead">拆帳後會先列出待確認帳目。會計科目可在草稿上修改。</p>
   <p id="status" class="notice" role="status"></p>
+  <p id="speech-preview" class="muted lead" hidden></p>
  </section>
   <section id="bill-scan" aria-labelledby="bill-title">
    <h2 id="bill-title">帳單辨識</h2>
@@ -1252,7 +1253,8 @@ $('review').onsubmit=event=>{
 function draftSpeech(transcript){
   if(!transcript){$('status').textContent='沒有取得語音辨識結果，請再試一次。';return;}
   $('speech').value=[$('speech').value.trim(),transcript].filter(Boolean).join('，');
-  const items=parseText(transcript);
+  const text=transcript.replace(/(元|塊錢)\s*(?=(?:現金(?:收入|支出|收了|賣了)|銀行轉帳|轉帳收到|LINE\s*Pay|補貨|進貨|退款|繳稅))/gi,'$1，');
+  const items=parseText(text);
   if(items.length) showParsedDrafts(items,'語音已拆出');
   else $('status').textContent='沒有辨識到可拆分的語音，請再說一次。';
 }
@@ -1260,7 +1262,9 @@ window.receiveAndroidSpeech=transcript=>{
   $('mic').disabled=false;
   draftSpeech(transcript.trim());
 };
+let activeSpeech=null;
 $('mic').onclick=()=>{
+  if(activeSpeech){activeSpeech.stop();return;}
   if(window.AndroidLedger){
     $('mic').disabled=true;
     $('status').textContent='正在開啟語音輸入。';
@@ -1274,42 +1278,69 @@ $('mic').onclick=()=>{
     $('status').textContent='無法初始化語音辨識，請用手機的 Chrome 或 Safari 開啟網站再試。';return;
   }
   recognition.lang='zh-TW';
-  recognition.interimResults=false;
-  let received=false;
-  let failed=false;
+  recognition.continuous=true;
+  recognition.interimResults=true;
   const date=$('day').value;
+  const startText=$('speech').value.trim();
   const mic=$('mic');
+  const preview=$('speech-preview');
+  const status=$('status');
+  let timer=null;
+  let finalText='';
+  let failure='';
+  let stopping=false;
+  function stop(){
+    if(stopping) return;
+    stopping=true;
+    clearTimeout(timer);
+    mic.disabled=true;
+    status.textContent='正在整理語音…';
+    try{recognition.stop();}catch{finish();}
+  }
+  function finish(){
+    if(activeSpeech?.recognition!==recognition) return;
+    clearTimeout(timer);
+    activeSpeech=null;
+    mic.disabled=false;
+    mic.textContent='語音輸入';
+    preview.hidden=true;
+    if(finalText && (failure || date!==$('day').value || startText!==$('speech').value.trim())){
+      $('speech').value=[$('speech').value.trim(),finalText].filter(Boolean).join('，');
+      status.textContent=(failure || '錄音期間日期或帳目內容已變更。')+' 已保留辨識文字，請核對後再拆帳。';
+    }else if(finalText) draftSpeech(finalText);
+    else status.textContent=failure || '沒有取得完整語音，請靠近麥克風再說一次。';
+  }
+  activeSpeech={recognition,stop};
   mic.disabled=true;
-  $('status').textContent='正在啟動麥克風，請允許存取。';
-  recognition.onstart=()=>{$('mic').disabled=true;$('status').textContent='正在聆聽，請開始說話。';};
+  status.textContent='正在啟動麥克風，請允許存取。';
+  recognition.onstart=()=>{
+    mic.disabled=false;
+    mic.textContent='完成錄音';
+    status.textContent='正在聆聽，可連續說多筆。說完按「完成錄音」。';
+  };
   recognition.onresult=event=>{
-    const transcript=Array.from(event.results).slice(event.resultIndex)
-      .filter(result=>result.isFinal).map(result=>result[0].transcript).join('，').trim();
-    if(!transcript) return;
-    received=true;
-    if(date!==$('day').value){
-      $('speech').value=[$('speech').value.trim(),transcript].filter(Boolean).join('，');
-      $('status').textContent='錄音時切換了日期，請確認日期後再拆成帳目。';return;
-    }
-    draftSpeech(transcript);
+    const results=Array.from(event.results);
+    finalText=results.filter(result=>result.isFinal).map(result=>result[0].transcript.trim()).filter(Boolean).join('，');
+    const interim=results.filter(result=>!result.isFinal).map(result=>result[0].transcript.trim()).filter(Boolean).join('，');
+    const displayed=[finalText,interim].filter(Boolean).join('，');
+    preview.textContent=displayed?'目前辨識：'+displayed:'';
+    preview.hidden=!displayed;
+    clearTimeout(timer);
+    if(finalText && !interim && !stopping) timer=setTimeout(stop,4000);
   };
   recognition.onerror=event=>{
-    failed=true;
-    const messages={'not-allowed':'麥克風未獲允許。請到瀏覽器的網站權限開啟麥克風。',
-      'service-not-allowed':'此瀏覽器封鎖了語音服務。請用手機 Chrome 或 Safari 開啟網站再試。',
-      'audio-capture':'找不到可用麥克風，請確認裝置設定。',
-      network:'語音服務連線失敗，請確認網路後重試。',
-      'no-speech':'沒有聽到語音，請靠近麥克風再說一次。'};
-    $('status').textContent=messages[event.error] || '語音辨識中斷，請再試一次。';
-    mic.disabled=false;
+    const messages={'not-allowed':'麥克風未獲允許，請檢查網站權限。',
+      'service-not-allowed':'瀏覽器封鎖了語音服務。可用瀏覽器的一般分頁開啟。',
+      'audio-capture':'找不到可用麥克風。',
+      network:'語音服務連線失敗。',
+      'no-speech':'沒有聽到足夠清楚的語音。'};
+    failure=messages[event.error] || '語音辨識中斷。';
+    finish();
   };
-  recognition.onend=()=>{
-    mic.disabled=false;
-    if(!received && !failed) $('status').textContent='沒有取得語音結果，請再說一次。';
-  };
+  recognition.onend=finish;
   try{recognition.start();}catch{
-    mic.disabled=false;
-    $('status').textContent='語音功能無法啟動，請重新開啟網頁再試。';
+    failure='語音功能無法啟動，請重新開啟網頁再試。';
+    finish();
   }
 };
 function readBackup(text){
