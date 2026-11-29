@@ -145,15 +145,6 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 #settings-form>.muted{margin-top:8px}
 #review-title,#posted-title{scroll-margin-top:12px}
 #posted-status:not(:empty){margin-top:8px;color:var(--accent);font-weight:650}
-#receipt-demo{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
-#receipt-demo-orders dl{display:grid;gap:5px;margin:0}
-#receipt-demo-total{font-weight:700;color:var(--accent)}
-#online-receipts{background:#edf5ef;border-color:#a8c8b6;border-top:3px solid var(--accent)}
-#online-receipts h2{color:#104b38}
-.receipt-actions{display:grid;gap:7px}
-.receipt-actions button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:white;border-color:#b7cebf;min-width:0}
-.receipt-actions strong{font-size:.86rem;color:#154d3a;background:#dceee2;padding:2px 7px;border-radius:5px;white-space:nowrap}
-#preset-cod-pending strong{color:#6b3d0d;background:#fff0d9}
 @media(min-width:860px){
   #daily-work{grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start}
   #daily-work #review-panel,#daily-work .posted-panel{grid-column:1/-1}
@@ -163,9 +154,6 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 #opening-cash-panel .actions button:first-child{color:#154d3a;background:#e1f0e5;border-color:#b7cebf}
 #journal-panel textarea{min-height:64px}
 #journal-saved{background:#e1f0e5;color:#154d3a;padding:3px 7px;border-radius:6px}
-#receipt-demo-orders dl div{padding:7px;border-radius:7px}
-#receipt-demo-orders .demo-settled{color:#104b38;background:#e1f0e5}
-#receipt-demo-total{font-size:1.12rem;font-variant-numeric:tabular-nums}
 #tour-entry{margin:8px 0 12px}
 #tour-entry a,#site-tour a{color:var(--accent);font-weight:650}
 #site-tour{position:sticky;top:0;z-index:4;margin-bottom:10px;background:#fff9ed;border-color:#d9ba86;padding:10px 14px}
@@ -322,7 +310,7 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
  <dl id="month-totals" class="lead"></dl>
  <div id="month-bars" aria-label="本月收支比較"></div>
  <p id="history-discrepancy" class="muted"></p>
- <details class="lead" id="account-summary">
+ <details class="lead" id="account-summary" open>
   <summary>按會計科目統計</summary>
   <p class="muted lead" id="account-summary-scope"></p>
   <div id="account-summary-table"></div>
@@ -953,7 +941,6 @@ function renderMonth(){
     line.append(control('span',label),track,control('strong',format(value)));
     return line;
   }));
-  $('account-summary').open=true;
   $('export-month').disabled=!rows.length;
   const mismatches=rows.filter(row=>row.diff!==null && row.diff!==0);
   const counts=new Map();
