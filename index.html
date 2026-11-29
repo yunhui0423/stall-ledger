@@ -166,15 +166,19 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 #receipt-demo-orders dl div{padding:7px;border-radius:7px}
 #receipt-demo-orders .demo-settled{color:#104b38;background:#e1f0e5}
 #receipt-demo-total{font-size:1.12rem;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:no-preference){
-  #receipt-demo-total{animation:receipt-refresh .45s ease-out}
-  @keyframes receipt-refresh{from{opacity:.55}to{opacity:1}}
-}
 #tour-entry{margin:8px 0 12px}
 #tour-entry a,#site-tour a{color:var(--accent);font-weight:650}
 #site-tour{position:sticky;top:0;z-index:4;margin-bottom:10px;background:#fff9ed;border-color:#d9ba86;padding:10px 14px}
 #site-tour .lead{margin-top:5px}
 body.tour-mode :is(h2,summary){scroll-margin-top:155px}
+#bill-scan{background:#edf5ef;border-color:#a8c8b6;border-top:3px solid var(--accent)}
+#bill-file,#bill-text{width:100%}
+#bill-result select{margin:4px 0}
+#month-bars{display:grid;gap:7px;margin:10px 0}
+.stat-line{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:9px;align-items:center}
+.stat-track{height:10px;background:#eaf0eb;border-radius:8px;overflow:hidden}
+.stat-fill{display:block;height:100%;background:#247156}
+.stat-expense .stat-fill{background:#a86227}
 </style>
 <main>
  <header><div><h1>收攤對帳</h1><p>把今天的收入、支出和開攤備用現金記下來。</p></div>
@@ -228,30 +232,21 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
   <p class="muted lead">拆帳後會先列出待確認帳目。會計科目可在草稿上修改。</p>
   <p id="status" class="notice" role="status"></p>
  </section>
-  <section id="online-receipts" aria-labelledby="online-receipts-title">
-   <h2 id="online-receipts-title">網路收款</h2>
-   <div class="receipt-actions">
-    <button type="button" id="preset-cod-pending"><span>貨到付款</span><strong>待撥款</strong></button>
-    <button type="button" id="preset-cod-paid"><span>貨到付款</span><strong>已撥款</strong></button>
-    <button type="button" id="preset-bank-paid"><span>銀行轉帳</span><strong>已到帳</strong></button>
+  <section id="bill-scan" aria-labelledby="bill-title">
+   <h2 id="bill-title">帳單辨識</h2>
+   <label for="bill-file">選擇帳單或收據照片</label>
+   <input id="bill-file" type="file" accept="image/*">
+   <div class="actions lead"><button id="bill-read" type="button" class="primary">辨識照片</button>
+   <button id="bill-example" type="button">帶入帳單範例</button></div>
+   <p class="muted lead">首次辨識需連網下載語言模型。照片在瀏覽器內處理。</p>
+   <p id="bill-status" class="notice" role="status"></p>
+   <div id="bill-result" hidden>
+    <label class="lead" for="bill-text">辨識文字</label>
+    <textarea id="bill-text" rows="4" maxlength="12000" spellcheck="false"></textarea>
+    <label for="bill-type">收支類型</label>
+    <select id="bill-type"><option value="">請選擇</option><option value="in">收入</option><option value="out">支出</option></select>
+    <button id="bill-draft" type="button">產生待確認帳目</button>
    </div>
-   <p class="muted lead">選一種收款狀態，填寫金額後確認入帳。</p>
-   <details id="receipt-demo" class="lead">
-    <summary>模擬第三方收款通知</summary>
-    <p class="muted lead">示範用的訂單與通知，不會寫入帳本。</p>
-    <div class="actions lead">
-     <button type="button" id="demo-play" class="primary">播放動態展示</button>
-     <span id="demo-step" class="muted" aria-live="polite"></span>
-    </div>
-    <div id="receipt-demo-orders" class="lead"></div>
-    <div class="actions lead">
-     <button type="button" id="demo-cod">送出物流撥款通知</button>
-     <button type="button" id="demo-transfer">送出銀行到帳通知</button>
-     <button type="button" id="demo-repeat" disabled>重送上一則通知</button>
-     <button type="button" id="demo-reset">重置示範</button>
-    </div>
-    <p id="receipt-demo-status" class="notice" role="status"></p>
-   </details>
   </section>
  <section id="opening-cash-panel" aria-labelledby="opening-cash-title">
   <h2 id="opening-cash-title">開攤備用現金</h2>
@@ -325,6 +320,7 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
  </div>
  <h3>所選月份摘要</h3>
  <dl id="month-totals" class="lead"></dl>
+ <div id="month-bars" aria-label="本月收支比較"></div>
  <p id="history-discrepancy" class="muted"></p>
  <details class="lead" id="account-summary">
   <summary>按會計科目統計</summary>
@@ -650,7 +646,7 @@ function row(item, onRemove, editing=false){
   type.value=entryDirection(item.type);
   const remove=control('button',editing?'刪除':'移除',{type:'button'});
   remove.onclick=()=>onRemove(box);
-  const method=control('select');
+  const method=control('select','',{'data-payment':''});
   method.append(control('option','請選擇',{value:''}),control('option','現金',{value:'cash'}),
     ...Object.entries(methods).map(([value,label])=>control('option',label,{value})));
   const methodField=field('付款方式',method);
@@ -945,6 +941,19 @@ function renderMonth(){
   const month=monthInput.value || $('day').value.slice(0,7);
   const rows=monthRows(records,month);
   renderAccountSummary(rows,month);
+  const income=rows.reduce((sum,row)=>sum+row.income,0);
+  const expense=rows.reduce((sum,row)=>sum+row.expense,0);
+  const maximum=Math.max(income,expense,1);
+  $('month-bars').replaceChildren(...[['已收收入',income,'income'],['已付支出',expense,'expense']].map(([label,value,kind])=>{
+    const line=control('div','',{class:'stat-line stat-'+kind});
+    const track=control('span','',{class:'stat-track','aria-hidden':'true'});
+    const fill=control('span','',{class:'stat-fill'});
+    fill.style.width=(100*value/maximum)+'%';
+    track.append(fill);
+    line.append(control('span',label),track,control('strong',format(value)));
+    return line;
+  }));
+  $('account-summary').open=true;
   $('export-month').disabled=!rows.length;
   const mismatches=rows.filter(row=>row.diff!==null && row.diff!==0);
   const counts=new Map();
@@ -1147,101 +1156,87 @@ $('incident').onsubmit=event=>{
 $('cash').oninput=event=>{if(event.target.validity.valid){today().cash=event.target.value;save();showTotals();renderMonth();allocationTotal();}};
 $('example').onclick=()=>{$('speech').value=example;$('speech').focus();};
 $('manual').onclick=()=>addDraft({note:'',type:'',value:''});
-const receiptPresets={
-  'preset-cod-pending':{note:'貨到付款待撥款',type:'unpaid',method:'cod'},
-  'preset-cod-paid':{note:'貨到付款已撥款',type:'digitalIn',method:'cod'},
-  'preset-bank-paid':{note:'銀行轉帳已到帳',type:'digitalIn',method:'transfer'}
+const billExample='包材行收據\n紙盒 NT$150\n提袋 NT$100\n小計 NT$250\n應付總額 NT$250';
+function billAmount(source){
+  const list=new Set();
+  const lines=source.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const money=/^(?:(?:NT\$|TWD|新台幣|\$)\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.00)?\s*(?:元)?$/i;
+  if(/\b(?:USD|JPY|CNY|EUR|HKD|RMB)\b|[€¥£]|美金|美元|日圓|港幣/.test(source.toUpperCase())) return '';
+  for(let i=0;i<lines.length;i++){
+    const match=lines[i].match(/^(?:應付總額|應付金額|實付金額|實收金額|應收金額|含稅總額|總計|合計|總金額|總額|金額合計|Grand Total|Amount Due|Total)\s*[:：]?\s*(.*)$/i);
+    if(!match) continue;
+    const token=(match[1] || lines[i+1] || '').match(money);
+    const value=token?Number(token[1].replaceAll(',','')):NaN;
+    if(Number.isSafeInteger(value) && value>0 && value<=999999999) list.add(value);
+  }
+  return list.size===1?[...list][0]:'';
+}
+let ocrModule;
+function loadBillOcr(){
+  if(!ocrModule) ocrModule=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+    script.onload=()=>window.Tesseract?.createWorker?resolve(window.Tesseract):reject(new Error('OCR unavailable'));
+    script.onerror=()=>reject(new Error('OCR download failed'));
+    document.head.append(script);
+  }).catch(error=>{ocrModule=null;throw error;});
+  return ocrModule;
+}
+function showBillText(text){
+  $('bill-text').value=text.slice(0,12000);
+  $('bill-result').hidden=false;
+  $('bill-type').value='';
+}
+$('bill-example').onclick=()=>{
+  showBillText(billExample);
+  $('bill-type').value='out';
+  $('bill-status').textContent='已帶入範例收據文字。';
 };
-for(const [id,item] of Object.entries(receiptPresets)){
-  $(id).onclick=()=>{
-    addDraft({...item,value:''});
-    $('review-status').textContent='已帶入收款方式，請核對狀態並填寫金額。';
-    focusLedgerHeading('review-title');
-  };
-}
-const demoOrders=[
-  {id:'COD-001',label:'貨到付款',amount:800,pending:'待物流撥款'},
-  {id:'BANK-001',label:'銀行轉帳',amount:600,pending:'待確認到帳'}
-];
-const demoNotices={
-  cod:{id:'DEMO-PAYOUT-001',order:'COD-001',amount:800},
-  transfer:{id:'DEMO-TRANSFER-001',order:'BANK-001',amount:600}
+$('bill-read').onclick=async ()=>{
+  const picker=$('bill-file');
+  const file=picker.files[0];
+  const status=$('bill-status');
+  if(!file || !file.type.startsWith('image/')){status.textContent='請選擇 JPG、PNG 或其他瀏覽器支援的圖片。';return;}
+  if(file.size>15*1024*1024){status.textContent='請選擇 15 MB 以下的照片。';return;}
+  const read=$('bill-read');
+  const example=$('bill-example');
+  read.disabled=picker.disabled=example.disabled=true;
+  $('bill-result').hidden=true;
+  status.textContent='正在載入辨識模型…';
+  let worker;
+  try{
+    const ocr=await loadBillOcr();
+    worker=await ocr.createWorker(['chi_tra','eng'],1,{logger:message=>{
+      if(message.status==='recognizing text') status.textContent='辨識文字中 '+Math.round(message.progress*100)+'%';
+    }});
+    const {data}=await worker.recognize(file);
+    if(!data.text.trim()) throw new Error('No text');
+    showBillText(data.text);
+    status.textContent='辨識完成，請核對文字和收支類型。';
+  }catch{
+    showBillText('');
+    status.textContent='照片辨識未完成。可換一張清楚的照片重試，或貼上帳單文字。';
+  }finally{
+    try{await worker?.terminate();}catch{}
+    read.disabled=picker.disabled=example.disabled=false;
+  }
 };
-const seenDemoNotices=new Set();
-const settledDemoOrders=new Set();
-let lastDemoNotice=null;
-let demoPlayback=null;
-function renderReceiptDemo(){
-  const host=$('receipt-demo-orders');
-  const details=control('dl');
-  for(const order of demoOrders){
-    const row=control('div','',settledDemoOrders.has(order.id)?{class:'demo-settled'}:{});
-    row.append(control('dt',order.id+' · '+order.label+' · '+format(order.amount)),
-      control('dd',settledDemoOrders.has(order.id)?'已到帳':order.pending));
-    details.append(row);
-  }
-  const total=demoOrders.filter(order=>settledDemoOrders.has(order.id))
-    .reduce((sum,order)=>sum+order.amount,0);
-  host.replaceChildren(details,control('p','模擬電子收入 '+format(total),{id:'receipt-demo-total'}));
-  $('demo-repeat').disabled=!lastDemoNotice || demoPlayback!==null;
-}
-function receiveDemoNotice(notice){
-  const order=demoOrders.find(item=>item.id===notice.order);
-  if(!order || order.amount!==notice.amount){
-    $('receipt-demo-status').textContent='訂單或金額不符，留待核對。';
-    return;
-  }
-  lastDemoNotice=notice;
-  const repeated=seenDemoNotices.has(notice.id) || settledDemoOrders.has(order.id);
-  if(!repeated){
-    seenDemoNotices.add(notice.id);
-    settledDemoOrders.add(order.id);
-  }
-  renderReceiptDemo();
-  $('receipt-demo-status').textContent=repeated
-    ?'這筆收款已處理，示範收入沒有重複計算。'
-    :'已配對 '+order.id+'，示範收入增加 '+format(notice.amount)+'。';
-}
-$('demo-cod').onclick=()=>receiveDemoNotice(demoNotices.cod);
-$('demo-transfer').onclick=()=>receiveDemoNotice(demoNotices.transfer);
-$('demo-repeat').onclick=()=>{if(lastDemoNotice) receiveDemoNotice(lastDemoNotice);};
-function resetReceiptDemo(){
-  clearTimeout(demoPlayback);
-  demoPlayback=null;
-  seenDemoNotices.clear();
-  settledDemoOrders.clear();
-  lastDemoNotice=null;
-  $('receipt-demo-status').textContent='';
-  $('demo-step').textContent='';
-  for(const id of ['demo-play','demo-cod','demo-transfer']) $(id).disabled=false;
-  renderReceiptDemo();
-}
-$('demo-reset').onclick=resetReceiptDemo;
-$('demo-play').onclick=()=>{
-  resetReceiptDemo();
-  const steps=[
-    {label:'第 2 步／共 4 步 · 物流撥款 800 元',notice:demoNotices.cod},
-    {label:'第 3 步／共 4 步 · 銀行轉帳到帳 600 元',notice:demoNotices.transfer},
-    {label:'第 4 步／共 4 步 · 重複通知不再入帳',notice:demoNotices.transfer}
-  ];
-  for(const id of ['demo-play','demo-cod','demo-transfer','demo-repeat']) $(id).disabled=true;
-  $('demo-step').textContent='第 1 步／共 4 步 · 兩筆訂單等待到帳';
-  function playNext(index){
-    demoPlayback=setTimeout(()=>{
-      const step=steps[index];
-      $('demo-step').textContent=step.label;
-      receiveDemoNotice(step.notice);
-      if(index+1<steps.length) playNext(index+1);
-      else{
-        demoPlayback=null;
-        $('demo-play').textContent='再播一次';
-        for(const id of ['demo-play','demo-cod','demo-transfer','demo-repeat']) $(id).disabled=false;
-      }
-    },1600);
-  }
-  playNext(0);
+$('bill-draft').onclick=()=>{
+  const source=$('bill-text').value.trim();
+  const direction=$('bill-type').value;
+  if(!source || !direction){$('bill-status').textContent='請確認帳單文字並選擇收入或支出。';return;}
+  const value=billAmount(source);
+  const type=direction==='in'?'cashIn':'cashOut';
+  const description=source.split(/\r?\n/).map(line=>line.trim()).find(line=>/[^\d\s]/.test(line)) || '帳單';
+  addDraft({note:('帳單：'+description).slice(0,240),value,type,
+    account:recommendAccount({type,note:source}),
+    flag:value===''?'無法從帳單確認唯一總額，請填寫金額。':'請核對帳單總額、付款方式與帳目日期。'});
+  const draft=$('draft').lastElementChild;
+  const method=draft.querySelector('select[data-payment]');
+  method.value='';
+  $('review-status').textContent='已產生一筆帳單草稿，請選付款方式後確認入帳。';
+  focusLedgerHeading('review-title');
 };
-renderReceiptDemo();
 $('parse').onclick=()=>{
   const items=parseText($('speech').value);
   if(!items.length){$('status').textContent='請先輸入帳目內容。';return;}
@@ -1523,22 +1518,18 @@ if(tourMode){
       submit('journal-form');
       focusLedgerHeading('posted-title');
     }],
-    ['模擬兩筆網路收款及重複通知',()=>{
-      $('receipt-demo').open=true;
-      $('receipt-demo').querySelector('summary').scrollIntoView({block:'start'});
-      $('demo-play').click();
-    },5300],
-    ['帶入兩筆已到帳的網路收款',()=>{
-      $('preset-cod-paid').click();
-      $('preset-bank-paid').click();
-      const values=$('draft').querySelectorAll('input[type=number]');
-      values[values.length-2].value='800';
-      values[values.length-1].value='600';
+    ['帶入收據範例並核對總額與科目',()=>{
+      $('bill-example').click();
+      $('bill-draft').click();
+    }],
+    ['確認帳單付款方式並入帳',()=>{
+      const method=$('draft').lastElementChild.querySelector('[data-payment]');
+      method.value='cash';
       submit('review');
     }],
     ['收攤點現金，查看短少並記錄原因',()=>{
       showLedgerView('closeout');
-      $('cash').value='600';
+      $('cash').value='350';
       $('cash').oninput({target:$('cash')});
       $('incident-panel').open=true;
       $('incident-reason').value='找錯錢';
@@ -1572,7 +1563,10 @@ if(tourMode){
     $('speech').value='';
     $('status').textContent='';
     $('posted-status').textContent='';
-    resetReceiptDemo();
+    $('bill-text').value='';
+    $('bill-type').value='';
+    $('bill-result').hidden=true;
+    $('bill-status').textContent='';
     showDefaultFloat();
     startSetupIfNeeded();
     render();
