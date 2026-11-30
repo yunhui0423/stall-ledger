@@ -204,6 +204,9 @@ button.primary:hover:not(:disabled){background:#1c41aa}
 .date-bar{margin:0 0 10px}
 .date-bar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
 #day-editor{overflow-wrap:anywhere}
+#shared-panel{margin-bottom:13px}
+#shared-panel form input,#book-invite{width:min(100%,430px)}
+#book-member-list button{margin-inline-start:8px}
 .date-bar label{display:inline-flex;align-items:center;gap:8px;color:#364969}
 .date-bar input{margin:0;min-height:37px}
 .workspace{gap:11px}
@@ -270,6 +273,36 @@ button.primary:hover:not(:disabled){background:#1c41aa}
   <button type="button" id="nav-closeout" aria-controls="closeout-work" aria-pressed="false">收攤對帳</button>
   <button type="button" id="nav-history" aria-controls="history-view" aria-pressed="false">歷史資料</button>
  </nav>
+<section id="shared-panel" hidden aria-labelledby="shared-title">
+  <details>
+   <summary id="shared-title">共享帳本 <span id="book-active" class="muted" aria-live="polite">· 個人帳本</span></summary>
+   <div class="actions lead">
+    <button id="book-personal" type="button">切回個人帳本</button>
+    <button id="book-own" type="button">開啟我的共享帳本</button>
+   </div>
+   <label class="lead" for="book-name">新帳本名稱</label>
+   <input id="book-name" maxlength="60" placeholder="例如：市集點心攤">
+   <form id="book-join" class="lead">
+    <label for="book-link">店主提供的共享帳本連結</label>
+    <input id="book-link" required maxlength="500">
+    <button type="submit">開啟共享帳本</button>
+   </form>
+   <div id="book-members" class="lead" hidden>
+    <label for="book-invite">帳本連結</label>
+    <input id="book-invite" readonly>
+    <button id="book-copy" type="button">複製連結</button>
+    <form id="book-member-form" class="lead">
+     <label for="book-email">店員的 Google 電子郵件</label>
+     <input id="book-email" type="email" required maxlength="254">
+     <label for="book-role">權限</label>
+     <select id="book-role"><option value="editor">可編輯帳目</option><option value="viewer">只能查看</option></select>
+     <button type="submit">儲存員工權限</button>
+    </form>
+    <ul id="book-member-list"></ul>
+   </div>
+   <p id="book-message" class="notice" role="status"></p>
+  </details>
+ </section>
 <div id="daily-view">
  <div class="date-bar"><label>帳目日期 <input type="date" id="day"></label><p id="day-editor" class="muted"></p></div>
  <div id="daily-work" class="workspace">
@@ -459,12 +492,26 @@ function payment(item){
 const today = () => records[$('day').value] ??= {entries:[], cash:''};
 let persistCloud=null;
 let googleEditor='';
+let activeSharedBook=null;
+const bookRoles={owner:'店主',editor:'可編輯帳目',viewer:'只能查看'};
+function updateBookAccess(book){
+  activeSharedBook=book;
+  $('book-active').textContent=book ? '· '+book.name+' · '+bookRoles[book.role] : '· 個人帳本';
+  $('book-members').hidden=book?.role!=='owner';
+  $('book-invite').value=book?.role==='owner'?book.link:'';
+  $('book-member-list').replaceChildren();
+  $('book-message').textContent='';
+  for(const id of ['entry-panel','bill-scan','opening-cash-panel','journal-panel','review-panel','entries','incident','cash','allocation-form','restore','backup-file']){
+    $(id).inert=book?.role==='viewer';
+  }
+}
 const unknownEditor='未驗證';
 const editorLabel=day=>day.editor?.google ? day.editor.label+'（Google 帳號）' : day.editor ? unknownEditor : '未記錄';
 function renderDayEditor(){
   $('day-editor').textContent='最後更新人：'+editorLabel(today());
 }
 function persistDay(day, data){
+  if(activeSharedBook?.role==='viewer') throw new Error('read-only');
   const editor={label:googleEditor || unknownEditor,google:Boolean(googleEditor)};
   const next={...records,[day]:{...data,editor}};
   persist(next);
@@ -473,6 +520,7 @@ function persistDay(day, data){
 }
 let localLedger=records;
 function persist(next){
+  if(activeSharedBook?.role==='viewer') throw new Error('read-only');
   if(persistCloud) persistCloud(next);
   else {localStorage.setItem(key,JSON.stringify(next));localLedger=next;}
 }
@@ -1179,7 +1227,8 @@ function renderIncidents(){
     };
     const actions=control('div','',{class:'actions'});
     actions.append(edit,remove);
-    item.append(text,actions);
+    item.append(text);
+    if(activeSharedBook?.role!=='viewer') item.append(actions);
     return item;
   }));
 }
@@ -1475,8 +1524,11 @@ $('backup-file').onchange=async event=>{
   const file=event.target.files[0];
   event.target.value='';
   if(!file) return;
+  const writer=persistCloud;
   try {
-    const {merged,added,skipped}=mergeBackup(records,readBackup(await file.text()));
+    const imported=readBackup(await file.text());
+    if(writer!==persistCloud) throw new Error('帳本已切換，請重新選擇備份。');
+    const {merged,added,skipped}=mergeBackup(records,imported);
     if(added){
       persist(merged);
       records=merged;
@@ -1507,7 +1559,7 @@ showDefaultFloat();
 startSetupIfNeeded();
 if(!window.AndroidLedger && location.protocol==='https:'){
   const cloudStatus=text=>$('cloud-status').textContent=text;
-  import('./ledger-cloud.js?v=3').then(({startCloud})=>startCloud({
+  import('./ledger-cloud.js?v=4').then(({startCloud})=>startCloud({
     setup(actions){
       $('cloud-panel').hidden=false;
       $('cloud-login').disabled=false;
@@ -1517,7 +1569,65 @@ if(!window.AndroidLedger && location.protocol==='https:'){
       $('cloud-sync').onclick=actions.sync;
       $('cloud-import').onclick=actions.importLocal;
     },
+    sharedSetup(actions){
+      const panel=$('shared-panel');
+      const message=$('book-message');
+      if(location.search.includes('book=')){
+        $('book-link').value=location.href;
+        panel.querySelector('details').open=true;
+      }
+      async function run(action, success=''){
+        if(panel.getAttribute('aria-busy')==='true') return;
+        panel.setAttribute('aria-busy','true');
+        message.textContent='';
+        try { await action(); if(success) message.textContent=success; }
+        catch(error){
+          message.textContent=error.code==='permission-denied'
+            ? '無法存取共享帳本。請確認店主已授權，且 Firebase 已啟用共享權限。'
+            : (error.code?'操作失敗，請確認網路後重試。':error.message);
+        } finally { panel.removeAttribute('aria-busy'); }
+      }
+      async function refresh(){
+        const list=$('book-member-list');
+        list.replaceChildren();
+        if(!activeSharedBook || activeSharedBook.role!=='owner') return;
+        const members=await actions.members();
+        if(activeSharedBook?.role!=='owner') return;
+        list.replaceChildren(...members.map(({email,role})=>{
+          const item=control('li',email+' · '+bookRoles[role]);
+          const remove=control('button','移除權限',{type:'button'});
+          remove.onclick=()=>{if(confirm('取消 '+email+' 的共享帳本權限？')) void run(async()=>{
+            await actions.permission(email,null);
+            await refresh();
+          },'已移除權限。');};
+          item.append(remove);
+          return item;
+        }));
+      }
+      $('book-personal').onclick=()=>run(actions.personal);
+      $('book-own').onclick=()=>run(async()=>{
+        await actions.own($('book-name').value.trim());
+        await refresh();
+      });
+      $('book-join').onsubmit=event=>{
+        event.preventDefault();
+        void run(async()=>{await actions.open($('book-link').value);await refresh();});
+      };
+      $('book-member-form').onsubmit=event=>{
+        event.preventDefault();
+        void run(async()=>{
+          await actions.permission($('book-email').value.trim(),$('book-role').value);
+          $('book-email').value='';
+          await refresh();
+        },'已儲存權限。請把帳本連結交給店員。');
+      };
+      $('book-copy').onclick=()=>run(async()=>{
+        try {await navigator.clipboard.writeText($('book-invite').value);}
+        catch { $('book-invite').select(); throw new Error('請複製已選取的帳本連結。'); }
+      },'已複製帳本連結。');
+    },
     authenticated(active){
+      $('shared-panel').hidden=!active;
       $('cloud-login').hidden=active;
       $('cloud-menu').hidden=!active;
       if(!active) $('cloud-menu').open=false;
@@ -1537,6 +1647,7 @@ if(!window.AndroidLedger && location.protocol==='https:'){
     hasDraft:()=>$('draft').children.length>0,
     status:cloudStatus,
     local(){
+      updateBookAccess(null);
       googleEditor='';
       persistCloud=null;
       records=localLedger;
@@ -1544,12 +1655,13 @@ if(!window.AndroidLedger && location.protocol==='https:'){
       cloudStatus('正在使用此瀏覽器的本機帳本。');
       render();
     },
-    account(days,writer,account){
+    account(days,writer,account,book){
       if($('draft').children.length) throw new Error('pending-draft');
       googleEditor=(account?.displayName || '').trim().slice(0,120) || (account?'Google 使用者':'');
       persistCloud=writer;
       records=days;
-      $('cloud-import').hidden=false;
+      updateBookAccess(book ?? null);
+      $('cloud-import').hidden=Boolean(book);
       render();
     },
     previewImport:()=>mergeBackup(records,localLedger),
