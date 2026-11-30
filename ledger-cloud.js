@@ -153,7 +153,7 @@ export async function startCloud(ui) {
         pending = encode(updated);
         if (!cache()) { pending = previous; throw new Error('local-cache'); }
         void flush();
-      });
+      },account);
       if (pending) void flush();
       else ui.status('已登入，雲端帳本已載入。');
     } catch (error) {
