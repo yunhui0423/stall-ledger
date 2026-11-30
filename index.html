@@ -202,6 +202,8 @@ button.primary:hover:not(:disabled){background:#1c41aa}
 :focus-visible{outline-color:#bb571d}
 .notice,.row .flag{color:#87431d}
 .date-bar{margin:0 0 10px}
+.date-bar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+#day-editor{overflow-wrap:anywhere}
 .date-bar label{display:inline-flex;align-items:center;gap:8px;color:#364969}
 .date-bar input{margin:0;min-height:37px}
 .workspace{gap:11px}
@@ -269,7 +271,7 @@ button.primary:hover:not(:disabled){background:#1c41aa}
   <button type="button" id="nav-history" aria-controls="history-view" aria-pressed="false">歷史資料</button>
  </nav>
 <div id="daily-view">
- <div class="date-bar"><label>帳目日期 <input type="date" id="day"></label></div>
+ <div class="date-bar"><label>帳目日期 <input type="date" id="day"></label><p id="day-editor" class="muted"></p></div>
  <div id="daily-work" class="workspace">
  <section id="entry-panel">
   <h2>記一筆，或一次講完</h2>
@@ -364,7 +366,7 @@ button.primary:hover:not(:disabled){background:#1c41aa}
  <div class="bar"><h2 id="history-title" tabindex="-1">歷史資料</h2><button id="export-month" type="button">匯出月報 CSV</button></div>
  <div class="archive-filters">
   <label for="history-month">查詢月份<input id="history-month" type="month"></label>
-  <label for="history-query">搜尋帳目或日記<input id="history-query" type="search" placeholder="例如：補貨、找錯錢"></label>
+  <label for="history-query">搜尋帳目、日記或更新人<input id="history-query" type="search" placeholder="例如：補貨、找錯錢"></label>
   <label><input id="history-all" type="checkbox"> 查詢所有月份</label>
  </div>
  <h3>所選月份摘要</h3>
@@ -456,13 +458,26 @@ function payment(item){
 }
 const today = () => records[$('day').value] ??= {entries:[], cash:''};
 let persistCloud=null;
+let googleEditor='';
+const unknownEditor='未驗證';
+const editorLabel=day=>day.editor?.google ? day.editor.label+'（Google 帳號）' : day.editor ? unknownEditor : '未記錄';
+function renderDayEditor(){
+  $('day-editor').textContent='最後更新人：'+editorLabel(today());
+}
+function persistDay(day, data){
+  const editor={label:googleEditor || unknownEditor,google:Boolean(googleEditor)};
+  const next={...records,[day]:{...data,editor}};
+  persist(next);
+  records=next;
+  renderDayEditor();
+}
 let localLedger=records;
 function persist(next){
   if(persistCloud) persistCloud(next);
   else {localStorage.setItem(key,JSON.stringify(next));localLedger=next;}
 }
 function save(){
-  try { persist(records); }
+  try { persistDay($('day').value,today()); }
   catch { $('storage').textContent = '瀏覽器無法保存帳目，請先匯出 CSV 再關閉。'; }
 }
 const digits = Object.fromEntries([... '零一二三四五六七八九'].map((x,i)=>[x,i]));
@@ -855,10 +870,8 @@ function allocationTotal(){
 }
 function saveDayField(field,value,status){
   const day=$('day').value;
-  const next={...records,[day]:{...today(),[field]:value}};
   try{
-    persist(next);
-    records=next;
+    persistDay(day,{...today(),[field]:value});
     renderMonth();
     if(field==='journal') $('journal-saved').hidden=!value;
     if(field==='allocation') allocationTotal();
@@ -893,7 +906,7 @@ function monthRows(source, month){
     .sort(([a],[b])=>b.localeCompare(a)).map(([day,data])=>{
       const totals=sums(data.entries);
       const incidents=incidentRows(data);
-      return {day,incidents,income:totals.cashIn+totals.digitalIn,expense:totals.cashOut+totals.digitalOut,
+      return {day,editor:editorLabel(data),incidents,income:totals.cashIn+totals.digitalIn,expense:totals.cashOut+totals.digitalOut,
         net:totals.net,unpaid:totals.unpaid,expected:totals.expected,cash:data.cash===''?null:Number(data.cash),
         diff:data.cash===''?null:Number(data.cash)-totals.expected,
         reason:[...new Set(incidents.map(item=>item.reason).filter(Boolean))].join('、'),note:incidents.map(item=>item.note).filter(Boolean).join('\n'),journal:data.journal ?? '',
@@ -940,7 +953,7 @@ for(const view of ['daily','closeout','history','settings']) $('nav-'+view).oncl
 function searchHistory(rows, keyword){
   const words=keyword.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter(row=>{
-    const haystack=[row.day,row.journal,row.reason,row.note,...row.entries.flatMap(item=>[item.note,item.account || ''])]
+    const haystack=[row.day,row.editor,row.journal,row.reason,row.note,...row.entries.flatMap(item=>[item.note,item.account || ''])]
       .join(' ').normalize('NFKC').toLowerCase();
     return words.every(word=>haystack.includes(word));
   });
@@ -1019,7 +1032,7 @@ function renderMonth(){
   if(!results.length){list.replaceChildren(control('p','沒有符合條件的歷史資料。',{class:'muted'}));return;}
   const table=control('table');
   const header=control('tr');
-  header.append(...['日期',...Object.values(monthFields),'差額原因','記帳日記','存款分配'].map(label=>control('th',label,{scope:'col'})));
+  header.append(...['日期','最後更新人',...Object.values(monthFields),'差額原因','記帳日記','存款分配'].map(label=>control('th',label,{scope:'col'})));
   const head=control('thead');head.append(header);
   const body=control('tbody');
   for(const item of results){
@@ -1034,7 +1047,7 @@ function renderMonth(){
       $('day').focus();
     };
     dateCell.append(open);
-    tr.append(dateCell,...Object.keys(monthFields).map(key=>control('td',item[key]===null?'未輸入':format(item[key]))),
+    tr.append(dateCell,control('td',item.editor),...Object.keys(monthFields).map(key=>control('td',item[key]===null?'未輸入':format(item[key]))),
       control('td',item.reason || (item.note?'有備註':'—')),
       control('td',item.journal || '—',{class:'archive-note'}),
       control('td',item.allocation?'銀行 '+format(item.allocation.bank)+' · 找零 '+format(item.allocation.float)+' · 周轉 '+format(item.allocation.reserve):'—',{class:'archive-note'}));
@@ -1048,8 +1061,8 @@ $('history-query').oninput=renderMonth;
 $('history-all').onchange=renderMonth;
 $('export-month').onclick=()=>{
   const rows=monthRows(records,monthInput.value);
-  const lines=[['日期',...Object.values(monthFields),'差額原因','備註'],
-    ...rows.map(row=>[row.day,...Object.keys(monthFields).map(key=>row[key]??''),row.reason,row.note])];
+  const lines=[['日期','最後更新人',...Object.values(monthFields),'差額原因','備註'],
+    ...rows.map(row=>[row.day,row.editor,...Object.keys(monthFields).map(key=>row[key]??''),row.reason,row.note])];
   downloadFile('\uFEFF'+lines.map(line=>line.map(csvCell).join(',')).join('\r\n'),
     'text/csv;charset=utf-8','收攤對帳_'+monthInput.value+'.csv');
 };
@@ -1096,6 +1109,7 @@ function showTotals(){
 }
 function render(){
   renderDayNotes();
+  renderDayEditor();
   const current=today();
   $('cash').value=current.cash;
   resetIncidentForm();
@@ -1174,10 +1188,8 @@ function saveIncidents(entries,message){
   delete updated.incident;
   if(entries.length) updated.incidents=entries;
   else delete updated.incidents;
-  const next={...records,[$('day').value]:updated};
-  try {persist(next);}
+  try {persistDay($('day').value,updated);}
   catch {$('incident-status').textContent='瀏覽器無法儲存差額紀錄，請稍後再試。';return;}
-  records=next;
   resetIncidentForm();
   renderIncidents();
   renderMonth();
@@ -1293,10 +1305,8 @@ $('review').onsubmit=event=>{
   if(items.some(item=>!item.note)){ $('review-status').textContent='請填寫每筆帳目的摘要。';return;}
   const day=$('day').value;
   const current=today();
-  const next={...records,[day]:{...current,entries:[...current.entries,...items]}};
-  try{persist(next);}
+  try{persistDay(day,{...current,entries:[...current.entries,...items]});}
   catch{$('review-status').textContent='目前無法儲存。草稿已保留，請稍後再試。';return;}
-  records=next;
   $('draft').replaceChildren(); updateReview(); $('speech').value='';
   $('review-status').textContent='';
   $('status').textContent='';
@@ -1418,6 +1428,7 @@ function readBackup(text){
       ['', '找錯錢','疑似詐騙','漏記交易','原因不明','其他'].includes(item.reason);
     const validIncident=(incident===undefined || isIncident(incident)) &&
       (data?.incidents===undefined || (Array.isArray(data.incidents) && data.incidents.every(isIncident)));
+    const validEditor=data?.editor===undefined || (typeof data.editor?.label==='string' && data.editor.label.trim()!=='' && data.editor.label.length<=120 && typeof data.editor.google==='boolean');
     const validNotes=(data?.journal===undefined || (typeof data.journal==='string' && data.journal.length<=2000)) &&
       (data?.allocation===undefined || (data.allocation && (data.allocation.points===undefined || (Array.isArray(data.allocation.points) &&
         data.allocation.points.length===3 && data.allocation.points.every(point=>Number.isInteger(point) && point>=0 && point<=10000) &&
@@ -1425,7 +1436,7 @@ function readBackup(text){
         const amount=data.allocation[field];
         return Number.isSafeInteger(amount) && amount>=0 && amount<=999999999;
       })));
-    if(!validDay || !validCash || !validEntries || !validIncident || !validNotes) throw new Error('備份中有無效的日期或帳目。');
+    if(!validDay || !validCash || !validEntries || !validIncident || !validNotes || !validEditor) throw new Error('備份中有無效的日期或帳目。');
   }
   return backup.days;
 }
@@ -1436,7 +1447,8 @@ function mergeBackup(current,incoming){
     const existing=merged[day];
     if(existing && (existing.entries.length || existing.cash!=='' || incidentRows(existing).length || hasDayNotes(existing))){ skipped++; continue; }
     if(!data.entries.length && data.cash==='' && !incidentRows(data).length && !hasDayNotes(data)) continue;
-    merged[day]=data;
+    // An imported file cannot establish the identity of its author.
+    merged[day]=data.editor?{...data,editor:{label:unknownEditor,google:false}}:data;
     added++;
   }
   return {merged,added,skipped};
@@ -1487,7 +1499,7 @@ function downloadFile(body,mime,filename){
 }
 const csvCell=value=>'"'+String(value).replace(/^[\s]*[=+\-@]/, match=>"'"+match).replaceAll('"','""')+'"';
 $('export').onclick=()=>{
-  const lines=[['日期','摘要','類型','金額','付款方式','會計科目'],...today().entries.map(item=>[$('day').value,item.note,types[item.type],item.value,methods[payment(item)] || (item.type.startsWith('cash') || item.type==='float'?'現金':''),item.account || ''])];
+  const lines=[['日期','摘要','類型','金額','付款方式','會計科目','當日最後更新人'],...today().entries.map(item=>[$('day').value,item.note,types[item.type],item.value,methods[payment(item)] || (item.type.startsWith('cash') || item.type==='float'?'現金':''),item.account || '',editorLabel(today())])];
   downloadFile('\uFEFF'+lines.map(line=>line.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8','收攤對帳_'+$('day').value+'.csv');
 };
 render();
@@ -1495,7 +1507,7 @@ showDefaultFloat();
 startSetupIfNeeded();
 if(!window.AndroidLedger && location.protocol==='https:'){
   const cloudStatus=text=>$('cloud-status').textContent=text;
-  import('./ledger-cloud.js?v=2').then(({startCloud})=>startCloud({
+  import('./ledger-cloud.js?v=3').then(({startCloud})=>startCloud({
     setup(actions){
       $('cloud-panel').hidden=false;
       $('cloud-login').disabled=false;
@@ -1525,14 +1537,16 @@ if(!window.AndroidLedger && location.protocol==='https:'){
     hasDraft:()=>$('draft').children.length>0,
     status:cloudStatus,
     local(){
+      googleEditor='';
       persistCloud=null;
       records=localLedger;
       $('cloud-import').hidden=true;
       cloudStatus('正在使用此瀏覽器的本機帳本。');
       render();
     },
-    account(days,writer){
+    account(days,writer,account){
       if($('draft').children.length) throw new Error('pending-draft');
+      googleEditor=(account?.displayName || '').trim().slice(0,120) || (account?'Google 使用者':'');
       persistCloud=writer;
       records=days;
       $('cloud-import').hidden=false;
