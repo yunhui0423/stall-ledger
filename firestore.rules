@@ -13,5 +13,37 @@ service cloud.firestore {
       allow create: if owner() && valid() && request.resource.data.revision == 1;
       allow update: if owner() && valid() && request.resource.data.revision == resource.data.revision + 1;
     }
+    match /sharedLedgers/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function role() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email is string
+          ? get(/databases/$(database)/documents/sharedLedgers/$(uid)/members/$(request.auth.token.email)).data.role
+          : null;
+      }
+      function valid() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['name', 'revision', 'backup', 'lastEditorUid'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+          && data.revision is int && data.backup is string && data.backup.size() <= 750000
+          && data.lastEditorUid == request.auth.uid;
+      }
+      allow get: if owner() || role() in ['editor', 'viewer'];
+      allow create: if owner() && valid() && request.resource.data.revision == 1;
+      allow update: if (owner() || role() == 'editor') && valid()
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.revision == resource.data.revision + 1;
+
+      match /members/{email} {
+        allow list: if owner();
+        allow get: if owner() || (request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email == email);
+        allow create, update: if owner()
+          && exists(/databases/$(database)/documents/sharedLedgers/$(uid))
+          && email.size() <= 254 && request.resource.data.keys().hasOnly(['role'])
+          && request.resource.data.role in ['editor', 'viewer'];
+        allow delete: if owner();
+      }
+    }
   }
 }
