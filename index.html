@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2d2032">
+<meta name="theme-color" content="#f3f6fb">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 <title>攤帳通｜攤商記帳與對帳</title>
@@ -168,103 +168,99 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
 .stat-fill{display:block;height:100%;background:#247156}
 .stat-expense .stat-fill{background:#a86227}
 
-/* Stall ledger visual system */
+
+/* Compact ledger interface */
 :root{
-  font-size:16px;color:#261d29;background:#f7f2eb;
-  --ink:#261d29;--muted:#655964;--line:#e5d9d5;--accent:#673450;
-  --tint:#f2e7ed;--surface:#fffcf9;--radius:15px;
-  --brick:#a13d2c;--receipt:#fbede0;--shadow:0 5px 16px #3621300b;
+  color-scheme:light;font:16px/1.52 system-ui,"Microsoft JhengHei","PingFang TC",sans-serif;
+  color:#172645;background:#f3f6fb;
+  --ink:#172645;--muted:#526180;--line:#dde5f1;--accent:#2451d1;
+  --tint:#edf2ff;--surface:#fff;--radius:15px;--orange:#a54920;
+  --shadow:0 4px 15px #2a4d8509;
 }
-body{background:linear-gradient(#efe4e7 0,#f7f2eb 315px)}
-main{max-width:1200px;padding:clamp(12px,3.5vw,44px)}
+body{background:#f3f6fb}
+main{max-width:1220px;padding:clamp(12px,3vw,34px)}
 header{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:145px;padding:clamp(19px,4vw,36px);
-  background:#2d2032;border-radius:19px 19px 6px 6px;border-bottom:4px solid #d88460;isolation:isolate;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;
+  background:#fff;color:#172645;border:1px solid var(--line);border-radius:16px;
+  padding:13px 17px;min-height:0;box-shadow:var(--shadow);
 }
-header::after{
-  content:"";position:absolute;inset:0 0 0 48%;z-index:-1;opacity:.38;
-  border-radius:inherit;background:repeating-linear-gradient(117deg,transparent 0 16px,#a77d9640 16px 17px);
-}
-.brand{display:flex;align-items:center;gap:17px;min-width:0}
-.brand-mark{
-  display:block;flex:0 0 42px;height:52px;transform:rotate(-8deg);
-  background:#f3b38b;position:relative;
-  clip-path:polygon(0 0,100% 0,100% 92%,88% 100%,75% 92%,63% 100%,50% 92%,38% 100%,25% 92%,13% 100%,0 92%);
-}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-mark{display:block;flex:0 0 34px;height:34px;position:relative;background:#2754d7;border-radius:10px}
 .brand-mark::after{
-  content:"";position:absolute;inset:13px 9px 14px;background:repeating-linear-gradient(0deg,transparent 0 6px,#673450 6px 8px);
+  content:"";position:absolute;inset:7px 9px;background:#fff;border-radius:2px;
+  background:repeating-linear-gradient(to bottom,#fff 0 4px,#7593ef 4px 6px);
 }
-h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:.075em;font-weight:800}
-header .brand p{color:#f3dfeb;font-size:.94rem}
-#cloud-panel #cloud-status{color:#f5dfeb}
-#cloud-menu>summary{background:#f9ecef}
-#ledger-nav{padding:0;gap:0;margin:0 0 13px;background:var(--surface);border-radius:0 0 12px 12px;box-shadow:var(--shadow)}
-#ledger-nav button{min-height:53px;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}
-#ledger-nav button[aria-pressed="true"]{color:var(--accent);background:#f6ebf1;border-bottom-color:var(--accent);box-shadow:none}
-#ledger-nav button:is(:first-child,:last-child){border-radius:inherit}
-#tour-entry{display:flex;justify-content:flex-end;margin:0 0 12px}
-#tour-entry a,#site-tour a{color:#723b56;text-underline-offset:3px}
-#tour-entry a{padding:6px 12px;border:1px solid #d9c4ce;background:#fff9f8;border-radius:999px;font-size:.88rem}
-section{box-shadow:var(--shadow);padding:clamp(15px,2.4vw,25px)}
-h2{color:#39253b;font-size:1.21rem;font-weight:770;margin-bottom:12px}
-h3{color:#53364c}
-button,input,select,textarea{border-color:#cbbac1;border-radius:8px}
-button{background:#faf2f4}
-button:hover:not(:disabled){background:#f0e2eb;border-color:#cdb0c0}
-button.primary:hover:not(:disabled){background:#51263e}
-:focus-visible{outline-color:#a13d2c}
-.notice,.row .flag{color:#793927}
-.row .flag{background:#fff1e3}
-.date-bar{margin:0 0 12px}
-.date-bar label{display:inline-flex;align-items:center;gap:9px;background:#fffcf9;padding:4px 5px 4px 12px;border:1px solid var(--line);border-radius:9px}
-.date-bar input{margin:0;min-height:36px}
-.workspace{gap:13px}
-#entry-panel{border-top:4px solid var(--accent)}
-#speech{background:#fcf5f8;min-height:110px}
-#bill-scan{
-  position:relative;background:#fff5e9;border-color:#e9cbb9;border-top:4px solid var(--brick);
+h1{font-size:1.42rem;line-height:1.12;letter-spacing:.04em}
+header>div.brand:first-child p{color:#526180;font-size:.83rem;margin-top:3px}
+#cloud-panel #cloud-status{color:#526180;font-size:.78rem}
+#cloud-menu>summary{background:#edf2ff}
+#ledger-nav{margin:9px 0 13px;padding:0;gap:4px;background:transparent;border:0}
+#ledger-nav button{background:transparent;border:1px solid transparent;color:var(--muted);min-height:42px;border-radius:9px}
+#ledger-nav button[aria-pressed="true"]{color:#1843b9;background:#e4ecff;border-color:#cfdcff;box-shadow:none}
+#ledger-nav button:hover:not(:disabled){background:#eef3ff}
+#tour-entry{display:flex;justify-content:flex-end;margin:0 0 10px}
+#tour-entry a,#site-tour a{color:#2048bf;text-underline-offset:3px}
+#tour-entry a{background:#fff;border:1px solid #d7e1f5;border-radius:8px;padding:5px 10px;font-size:.85rem}
+#site-tour{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:3px;
+  top:5px;margin-bottom:12px;padding:9px 13px;border-color:#cfdaf2;background:#f8faff;
 }
-#bill-scan h2{color:#793a2c}
-#bill-scan button.primary{color:white;background:var(--brick);border-color:var(--brick)}
-#bill-scan button.primary:hover:not(:disabled){background:#833020}
-#bill-file{padding:9px;background:#fffaf4}
-#bill-file::file-selector-button{margin-right:8px;padding:5px 8px;color:#743c2e;background:#fae3d5;border:1px solid #dba78c;border-radius:5px;cursor:pointer}
-#opening-cash-panel,#journal-panel{border-top:3px solid #b88eaa}
-#opening-cash-panel{background:#fffaf6}
-#opening-cash-panel .actions button:first-child,#journal-saved{color:#673450;background:#f2e1eb;border-color:#d6bacb}
-#review-panel{background:#f7edf3;border-color:#d8bccd}
-#review-meta{color:#572d48;background:#ecdbE6}
-.row{background:#fffdfc;padding:10px}
-#site-tour{background:#feecd9;border-color:#dcb099}
-.setup-help{background:#f8eaf1;border-color:#e1c9d8;border-left:4px solid var(--accent);max-width:100%}
-#settings-form{max-width:100%}
-#settings-form fieldset,#category-panel,#settings-backup{background:#fffbf8}
-#settings-backup{padding-inline:12px;padding-bottom:8px}
-#closeout,#history-view,#settings{border-top:4px solid var(--accent)}
-#allocation-panel{border-top:4px solid var(--brick)}
-#closeout #totals div,#month-totals div{background:#f5edf1;padding:10px}
-#closeout #totals div:last-child{background:#ead8e5;color:#542b47}
-#closeout #totals dd,#month-totals dd{font-size:1.07rem}
-#difference:not(:empty){border-inline-start:3px solid var(--brick);background:#fff1e6;padding:7px 9px}
-#history-list th,#account-summary-table th{background:#faf0f5}
-.stat-track{background:#f1e4ec}
-.stat-fill{background:#784460}
-.stat-expense .stat-fill{background:#b5583f}
-@media(min-width:920px){
-  #daily-work{grid-template-columns:minmax(0,1.57fr) minmax(310px,1fr);align-items:stretch}
-  #settings-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.52fr);gap:9px 18px;align-items:start}
-  #settings-form fieldset{grid-column:1;grid-row:2}
-  #category-panel{grid-column:2;grid-row:1/span 4;margin:0}
-  #settings-form>button{justify-self:start}
-  #settings-form #category-settings{grid-template-columns:1fr}
+#site-tour .bar{justify-content:flex-start;gap:10px}
+#site-tour h2{font-size:.91rem}
+#site-tour a{font-size:.8rem}
+#site-tour #site-tour-step{margin:0;color:#465675;font-size:.82rem}
+#site-tour .actions{grid-column:2;grid-row:1/span 2;margin:0;justify-content:end}
+#site-tour button{min-height:34px;font-size:.84rem;padding:4px 8px}
+body.tour-mode :is(h2,summary){scroll-margin-top:100px}
+section{box-shadow:var(--shadow);padding:clamp(13px,2vw,22px)}
+h2{font-size:1.2rem;font-weight:760;color:#172645}
+button,input,select,textarea{border-color:#cad6e9;border-radius:8px}
+button{background:#f7f9ff}
+button:hover:not(:disabled){background:#edf2ff;border-color:#bfd0f5}
+button.primary:hover:not(:disabled){background:#1c41aa}
+:focus-visible{outline-color:#bb571d}
+.notice,.row .flag{color:#87431d}
+.date-bar{margin:0 0 10px}
+.date-bar label{display:inline-flex;align-items:center;gap:8px;color:#364969}
+.date-bar input{margin:0;min-height:37px}
+.workspace{gap:11px}
+#entry-panel{border-top:0;border-color:#d2defa}
+#entry-panel h2::before,#bill-scan h2::before{
+  content:"";display:inline-block;vertical-align:.13em;width:9px;height:9px;border-radius:3px;
+  margin-inline-end:8px;background:#3b6de7;transform:rotate(-13deg);
 }
-@media(max-width:520px){
-  header{min-height:112px;grid-template-columns:1fr;gap:7px;padding:15px}
-  .brand{gap:11px}.brand-mark{flex-basis:32px;height:42px}
-  .brand-mark::after{inset:9px 6px 11px}
-  #cloud-panel{justify-self:end;text-align:right}
-  #ledger-nav button{font-size:.85rem;min-height:47px}
-  .date-bar{margin-bottom:10px}
+#speech{background:#f8faff;min-height:86px}
+#bill-scan{background:#fff7ec;border:1px solid #ebd8be}
+#bill-scan h2{color:#6e381d}
+#bill-scan h2::before{background:#df7e32}
+#bill-scan button.primary{background:#a54920;border-color:#a54920}
+#bill-scan button.primary:hover:not(:disabled){background:#863a19}
+#bill-file{background:#fffdf9}
+#bill-file::file-selector-button{border:0;border-radius:5px;background:#fae8d4;color:#6e381d;padding:5px 7px;cursor:pointer;margin-inline-end:7px}
+#opening-cash-panel,#journal-panel{border-top:0;background:#fff}
+#opening-cash-panel .actions button:first-child,#journal-saved{background:#edf2ff;border-color:#cad7f7;color:#2348b4}
+#review-panel{background:#f7f9ff;border-color:#cad8f7}
+#review-meta{color:#1c41aa;background:#e8efff}
+.row{background:#fff}
+.setup-help{background:#f0f4ff;border-color:#d1defb}
+#closeout #totals div,#month-totals div{background:#eef3ff;padding:9px}
+#closeout #totals div:last-child{background:#e3ecff;color:#1c41aa}
+#difference:not(:empty){background:#fff3e3;border-inline-start:3px solid #d5803c;padding:7px 9px}
+#history-list th,#account-summary-table th{background:#f4f7ff}
+.stat-track{background:#e8eefb}.stat-fill{background:#396adf}.stat-expense .stat-fill{background:#b65524}
+@media(min-width:900px){
+  #daily-work{grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr);align-items:stretch}
+}
+@media(max-width:600px){
+  header{padding:9px 10px}.brand-mark{flex-basis:31px;height:31px}
+  #cloud-panel,#cloud-panel #cloud-status{max-width:115px}
+  #cloud-login{padding:5px;font-size:.78rem}
+  #ledger-nav button{font-size:.83rem}
+  #site-tour{grid-template-columns:minmax(0,1fr);row-gap:3px;padding:7px 9px}
+  #site-tour .bar{justify-content:space-between}
+  #site-tour .actions{grid-column:1;grid-row:auto;justify-content:start}
+  #site-tour button{min-height:30px;padding:3px 7px}
+  body.tour-mode :is(h2,summary){scroll-margin-top:125px}
 }
 </style>
 <main>
@@ -315,8 +311,7 @@ button.primary:hover:not(:disabled){background:#51263e}
   <label for="speech">帳目內容</label>
   <textarea id="speech" placeholder="例如：現金賣了兩千三，LINE Pay 收八百，補貨花四百五"></textarea>
   <div class="actions"><button class="primary" id="parse">拆成帳目</button><button id="mic">語音輸入</button><button id="example">帶入範例</button><button id="manual">手動新增</button></div>
-  <p class="muted lead">語音以台灣華語為主。每筆可說「現金收入八百元，另外補貨花三百元」。說完可按「完成錄音」。</p>
-  <p class="muted lead">拆帳後會先列出待確認帳目。會計科目可在草稿上修改。</p>
+  <p class="muted lead">語音以台灣華語為主。拆帳後可核對金額和科目，再確認入帳。</p>
   <p id="status" class="notice" role="status"></p>
   <p id="speech-preview" class="muted lead" hidden></p>
  </section>
@@ -336,6 +331,14 @@ button.primary:hover:not(:disabled){background:#51263e}
     <button id="bill-draft" type="button">產生待確認帳目</button>
    </div>
   </section>
+ <section id="review-panel" hidden aria-labelledby="review-title">
+  <form id="review">
+   <div class="review-heading"><h2 id="review-title" tabindex="-1">待確認帳目</h2><p id="review-meta"></p></div>
+   <p id="review-status" class="notice" role="status"></p><div id="draft"></div>
+   <div class="review-footer"><p class="muted">核對金額、付款方式和會計科目後，按「全部確認入帳」。</p><button class="primary" type="submit">全部確認入帳</button></div>
+  </form>
+ </section>
+
  <section id="opening-cash-panel" aria-labelledby="opening-cash-title">
   <h2 id="opening-cash-title">開攤備用現金</h2>
  <p class="muted lead" id="float-default-info"></p>
@@ -348,13 +351,6 @@ button.primary:hover:not(:disabled){background:#51263e}
  <textarea id="journal" maxlength="2000" placeholder="記下今天的生意、特殊交易或明天要追的款項"></textarea>
  <button>儲存日記</button><p id="journal-status" class="notice" role="status"></p></form>
   </section>
- <section id="review-panel" hidden aria-labelledby="review-title">
-  <form id="review">
-   <div class="review-heading"><h2 id="review-title" tabindex="-1">待確認帳目</h2><p id="review-meta"></p></div>
-   <p id="review-status" class="notice" role="status"></p><div id="draft"></div>
-   <div class="review-footer"><p class="muted">核對金額、付款方式和會計科目後，按「全部確認入帳」。</p><button class="primary" type="submit">全部確認入帳</button></div>
-  </form>
- </section>
 
  <section class="posted-panel"><div class="bar"><h2 id="posted-title" tabindex="-1">已入帳明細</h2><button id="export">匯出當日 CSV</button></div>
  <p id="posted-status" class="muted" role="status"></p><div id="entries"></div><p id="storage" class="notice" role="status"></p></section>
