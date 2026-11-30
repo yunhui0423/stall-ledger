@@ -2,10 +2,10 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#173c2c">
+<meta name="theme-color" content="#2d2032">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
-<title>收攤對帳</title>
+<title>攤帳通｜攤商記帳與對帳</title>
 <style>
 :root{
   color-scheme:light;
@@ -167,9 +167,108 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
 .stat-track{height:10px;background:#eaf0eb;border-radius:8px;overflow:hidden}
 .stat-fill{display:block;height:100%;background:#247156}
 .stat-expense .stat-fill{background:#a86227}
+
+/* Stall ledger visual system */
+:root{
+  font-size:16px;color:#261d29;background:#f7f2eb;
+  --ink:#261d29;--muted:#655964;--line:#e5d9d5;--accent:#673450;
+  --tint:#f2e7ed;--surface:#fffcf9;--radius:15px;
+  --brick:#a13d2c;--receipt:#fbede0;--shadow:0 5px 16px #3621300b;
+}
+body{background:linear-gradient(#efe4e7 0,#f7f2eb 315px)}
+main{max-width:1200px;padding:clamp(12px,3.5vw,44px)}
+header{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:145px;padding:clamp(19px,4vw,36px);
+  background:#2d2032;border-radius:19px 19px 6px 6px;border-bottom:4px solid #d88460;isolation:isolate;
+}
+header::after{
+  content:"";position:absolute;inset:0 0 0 48%;z-index:-1;opacity:.38;
+  border-radius:inherit;background:repeating-linear-gradient(117deg,transparent 0 16px,#a77d9640 16px 17px);
+}
+.brand{display:flex;align-items:center;gap:17px;min-width:0}
+.brand-mark{
+  display:block;flex:0 0 42px;height:52px;transform:rotate(-8deg);
+  background:#f3b38b;position:relative;
+  clip-path:polygon(0 0,100% 0,100% 92%,88% 100%,75% 92%,63% 100%,50% 92%,38% 100%,25% 92%,13% 100%,0 92%);
+}
+.brand-mark::after{
+  content:"";position:absolute;inset:13px 9px 14px;background:repeating-linear-gradient(0deg,transparent 0 6px,#673450 6px 8px);
+}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:.075em;font-weight:800}
+header .brand p{color:#f3dfeb;font-size:.94rem}
+#cloud-panel #cloud-status{color:#f5dfeb}
+#cloud-menu>summary{background:#f9ecef}
+#ledger-nav{padding:0;gap:0;margin:0 0 13px;background:var(--surface);border-radius:0 0 12px 12px;box-shadow:var(--shadow)}
+#ledger-nav button{min-height:53px;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}
+#ledger-nav button[aria-pressed="true"]{color:var(--accent);background:#f6ebf1;border-bottom-color:var(--accent);box-shadow:none}
+#ledger-nav button:is(:first-child,:last-child){border-radius:inherit}
+#tour-entry{display:flex;justify-content:flex-end;margin:0 0 12px}
+#tour-entry a,#site-tour a{color:#723b56;text-underline-offset:3px}
+#tour-entry a{padding:6px 12px;border:1px solid #d9c4ce;background:#fff9f8;border-radius:999px;font-size:.88rem}
+section{box-shadow:var(--shadow);padding:clamp(15px,2.4vw,25px)}
+h2{color:#39253b;font-size:1.21rem;font-weight:770;margin-bottom:12px}
+h3{color:#53364c}
+button,input,select,textarea{border-color:#cbbac1;border-radius:8px}
+button{background:#faf2f4}
+button:hover:not(:disabled){background:#f0e2eb;border-color:#cdb0c0}
+button.primary:hover:not(:disabled){background:#51263e}
+:focus-visible{outline-color:#a13d2c}
+.notice,.row .flag{color:#793927}
+.row .flag{background:#fff1e3}
+.date-bar{margin:0 0 12px}
+.date-bar label{display:inline-flex;align-items:center;gap:9px;background:#fffcf9;padding:4px 5px 4px 12px;border:1px solid var(--line);border-radius:9px}
+.date-bar input{margin:0;min-height:36px}
+.workspace{gap:13px}
+#entry-panel{border-top:4px solid var(--accent)}
+#speech{background:#fcf5f8;min-height:110px}
+#bill-scan{
+  position:relative;background:#fff5e9;border-color:#e9cbb9;border-top:4px solid var(--brick);
+}
+#bill-scan h2{color:#793a2c}
+#bill-scan button.primary{color:white;background:var(--brick);border-color:var(--brick)}
+#bill-scan button.primary:hover:not(:disabled){background:#833020}
+#bill-file{padding:9px;background:#fffaf4}
+#bill-file::file-selector-button{margin-right:8px;padding:5px 8px;color:#743c2e;background:#fae3d5;border:1px solid #dba78c;border-radius:5px;cursor:pointer}
+#opening-cash-panel,#journal-panel{border-top:3px solid #b88eaa}
+#opening-cash-panel{background:#fffaf6}
+#opening-cash-panel .actions button:first-child,#journal-saved{color:#673450;background:#f2e1eb;border-color:#d6bacb}
+#review-panel{background:#f7edf3;border-color:#d8bccd}
+#review-meta{color:#572d48;background:#ecdbE6}
+.row{background:#fffdfc;padding:10px}
+#site-tour{background:#feecd9;border-color:#dcb099}
+.setup-help{background:#f8eaf1;border-color:#e1c9d8;border-left:4px solid var(--accent);max-width:100%}
+#settings-form{max-width:100%}
+#settings-form fieldset,#category-panel,#settings-backup{background:#fffbf8}
+#settings-backup{padding-inline:12px;padding-bottom:8px}
+#closeout,#history-view,#settings{border-top:4px solid var(--accent)}
+#allocation-panel{border-top:4px solid var(--brick)}
+#closeout #totals div,#month-totals div{background:#f5edf1;padding:10px}
+#closeout #totals div:last-child{background:#ead8e5;color:#542b47}
+#closeout #totals dd,#month-totals dd{font-size:1.07rem}
+#difference:not(:empty){border-inline-start:3px solid var(--brick);background:#fff1e6;padding:7px 9px}
+#history-list th,#account-summary-table th{background:#faf0f5}
+.stat-track{background:#f1e4ec}
+.stat-fill{background:#784460}
+.stat-expense .stat-fill{background:#b5583f}
+@media(min-width:920px){
+  #daily-work{grid-template-columns:minmax(0,1.57fr) minmax(310px,1fr);align-items:stretch}
+  #settings-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.52fr);gap:9px 18px;align-items:start}
+  #settings-form fieldset{grid-column:1;grid-row:2}
+  #category-panel{grid-column:2;grid-row:1/span 4;margin:0}
+  #settings-form>button{justify-self:start}
+  #settings-form #category-settings{grid-template-columns:1fr}
+}
+@media(max-width:520px){
+  header{min-height:112px;grid-template-columns:1fr;gap:7px;padding:15px}
+  .brand{gap:11px}.brand-mark{flex-basis:32px;height:42px}
+  .brand-mark::after{inset:9px 6px 11px}
+  #cloud-panel{justify-self:end;text-align:right}
+  #ledger-nav button{font-size:.85rem;min-height:47px}
+  .date-bar{margin-bottom:10px}
+}
 </style>
 <main>
- <header><div><h1>收攤對帳</h1><p>把今天的收入、支出和開攤備用現金記下來。</p></div>
+ <header><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><h1>攤帳通</h1><p>口述記帳、帳單辨識、收攤對帳</p></div></div>
   <div id="cloud-panel" hidden role="group" aria-label="雲端帳本">
    <button type="button" id="cloud-login" disabled>登入服務載入中…</button>
    <details id="cloud-menu" hidden>
@@ -359,7 +458,7 @@ body.tour-mode :is(h2,summary){scroll-margin-top:155px}
 <details class="lead" id="app-install">
  <summary>安裝到手機主畫面</summary>
  <p class="muted lead">iPhone：用 Safari 開啟，從「分享」選「加入主畫面」。Android：在 Chrome 選單選「安裝應用程式」或「加到主畫面」。</p>
- <button id="install-app" type="button" hidden>安裝收攤對帳</button>
+ <button id="install-app" type="button" hidden>安裝攤帳通</button>
 </details>
   </details>
  </section>
